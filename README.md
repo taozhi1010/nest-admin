@@ -86,6 +86,7 @@ Modern browsers.
 | [DooringX](https://github.com/H5-Dooring/dooringx)                                | 快速高效搭建可视化拖拽平台.                                                             |
 | [Mitu](https://github.com/H5-Dooring/mitu-editor)                                 | 一款轻量级且可扩展的图片/图形编辑器解决方案.                                            |
 | [xijs](https://github.com/MrXujiang/xijs)                                         | 一个开箱即用的面向业务的 javascript 工具库                                              |
+| [Prosevalo](https://prosevalo.com/)                                               | 免费的 AI 文本人性化工具, 让 AI 生成的内容读起来更自然流畅.                            |
 
 ## Contributing
 
