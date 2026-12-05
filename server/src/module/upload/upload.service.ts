@@ -195,9 +195,12 @@ export class UploadService {
    */
   thunkStreamMergeProgress(fileList, fileWriteStream, sourceFilesDir, onResolve) {
     if (!fileList.length) {
-      // 删除临时目录
-      fs.rmdirSync(sourceFilesDir, { recursive: true });
-      onResolve();
+      // 所有切片已写入，关闭写入流（否则文件描述符泄漏），待数据落盘后再删除临时目录
+      fileWriteStream.end(() => {
+        // 删除临时目录
+        fs.rmdirSync(sourceFilesDir, { recursive: true });
+        onResolve();
+      });
       return;
     }
 
