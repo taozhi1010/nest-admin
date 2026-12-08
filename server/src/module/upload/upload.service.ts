@@ -179,12 +179,9 @@ export class UploadService {
       }));
 
     const fileWriteStream = fs.createWriteStream(targetFile);
-    let onResolve: (value) => void;
-    const callbackPromise = new Promise((resolve) => {
-      onResolve = resolve;
+    return new Promise<void>((resolve, reject) => {
+      this.thunkStreamMergeProgress(fileList, fileWriteStream, sourceFilesDir, resolve, reject);
     });
-    this.thunkStreamMergeProgress(fileList, fileWriteStream, sourceFilesDir, onResolve);
-    return callbackPromise;
   }
 
   /**
@@ -192,8 +189,10 @@ export class UploadService {
    * @param {Array} fileList 文件数据列表
    * @param {WritableStream} fileWriteStream 最终的写入结果流
    * @param {string} sourceFilesDir 源文件目录
+   * @param {Function} onResolve 全部合并完成
+   * @param {Function} onReject 读取切片或写入目标文件失败（保留临时目录，便于重试）
    */
-  thunkStreamMergeProgress(fileList, fileWriteStream, sourceFilesDir, onResolve) {
+  thunkStreamMergeProgress(fileList, fileWriteStream, sourceFilesDir, onResolve, onReject) {
     if (!fileList.length) {
       // 所有切片已写入，关闭写入流（否则文件描述符泄漏），待数据落盘后再删除临时目录
       fileWriteStream.end(() => {
@@ -207,12 +206,26 @@ export class UploadService {
     const { filePath: chunkFilePath } = fileList.shift();
     const currentReadStream = fs.createReadStream(chunkFilePath);
 
+    // 读切片或写目标文件出错时，没有 error 监听会直接抛出未捕获异常，使整个进程退出，
+    // 且合并的 Promise 永远不会结束
+    const onWriteError = (err: Error) => {
+      currentReadStream.destroy();
+      onReject(err);
+    };
+    fileWriteStream.once('error', onWriteError);
+    currentReadStream.on('error', (err: Error) => {
+      fileWriteStream.off('error', onWriteError);
+      fileWriteStream.destroy();
+      onReject(err);
+    });
+
     // 把结果往最终的生成文件上进行拼接
     currentReadStream.pipe(fileWriteStream, { end: false });
 
     currentReadStream.on('end', () => {
+      fileWriteStream.off('error', onWriteError);
       // 拼接完之后进入下一次循环
-      this.thunkStreamMergeProgress(fileList, fileWriteStream, sourceFilesDir, onResolve);
+      this.thunkStreamMergeProgress(fileList, fileWriteStream, sourceFilesDir, onResolve, onReject);
     });
   }
 
